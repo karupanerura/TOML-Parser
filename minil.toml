@@ -1,5 +1,5 @@
 name = "TOML-Parser"
-badges = ["travis", "codecov"]
+badges = ["github-actions/test.yml", "codecov"]
 authority="cpan:KARUPA"
 module_maker="ModuleBuildTiny"
 markdown_maker = "Pod::Markdown::Github"

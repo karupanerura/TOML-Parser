@@ -1,0 +1,42 @@
+name: test
+
+on:
+  push:
+    branches:
+      - master
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        perl:
+          - "5.44"
+          - "5.42"
+          - "5.40"
+          - "5.38"
+          - "5.36"
+          - "5.32"
+          - "5.28"
+          - "5.24"
+          - "5.20"
+          - "5.16"
+    name: Perl ${{ matrix.perl }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup perl
+        uses: shogo82148/actions-setup-perl@v1.44.6
+        with:
+          perl-version: ${{ matrix.perl }}
+      - run: perl -V
+      - name: Install dependencies
+        run: cpanm --installdeps --with-configure --notest --quiet .
+      - name: Run tests
+        run: prove -lr t
