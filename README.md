@@ -1,4 +1,4 @@
-[![Build Status](https://travis-ci.org/karupanerura/TOML-Parser.svg?branch=master)](https://travis-ci.org/karupanerura/TOML-Parser) [![Coverage Status](http://codecov.io/github/karupanerura/TOML-Parser/coverage.svg?branch=master)](https://codecov.io/github/karupanerura/TOML-Parser?branch=master)
+[![Actions Status](https://github.com/karupanerura/TOML-Parser/actions/workflows/test.yml/badge.svg)](https://github.com/karupanerura/TOML-Parser/actions) [![Coverage Status](http://codecov.io/github/karupanerura/TOML-Parser/coverage.svg?branch=master)](https://codecov.io/github/karupanerura/TOML-Parser?branch=master)
 # NAME
 
 TOML::Parser - simple toml parser
