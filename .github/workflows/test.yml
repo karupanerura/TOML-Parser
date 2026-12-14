@@ -5,6 +5,12 @@ on:
     branches:
       - master
   pull_request:
+  # Run monthly against the latest CPAN releases of the dependencies.
+  # cpanfile only has lower bounds, so this catches a breaking upstream
+  # release before users hit it. 21:00 UTC on the 1st = 06:00 JST on the 2nd.
+  schedule:
+    - cron: "0 21 1 * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
