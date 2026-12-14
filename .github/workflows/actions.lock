@@ -3,6 +3,9 @@
 # Docs: https://gh.io/actions-lockfile
 version: 'v0.0.3'
 workflows:
+    '.github/workflows/cpan-audit.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'shogo82148/actions-setup-perl@v1.44.6'
     '.github/workflows/test.yml':
         - 'actions/checkout@v7.0.1'
         - 'shogo82148/actions-setup-perl@v1.44.6'
