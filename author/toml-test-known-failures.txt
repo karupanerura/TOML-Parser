@@ -1,0 +1,3 @@
+# Valid TOML 1.1 documents that TOML::Parser does not decode correctly yet.
+# author/toml-test.sh fails when one of these passes: remove it from the list.
+# Tracked in https://github.com/karupanerura/TOML-Parser/issues/16
