@@ -46,3 +46,23 @@ jobs:
         run: cpanm --installdeps --with-configure --notest --quiet .
       - name: Run tests
         run: prove -lr t
+
+  # Checks TOML::Parser against the official conformance suite. The tests
+  # that do not pass yet are listed in author/toml-test-known-failures.txt.
+  toml-test:
+    runs-on: ubuntu-latest
+    name: toml-test
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup perl
+        uses: shogo82148/actions-setup-perl@v1.44.6
+        with:
+          perl-version: "5.44"
+      - name: Install dependencies
+        run: cpanm --installdeps --with-configure --notest --quiet .
+      - name: Install toml-test
+        run: go install github.com/toml-lang/toml-test/v2/cmd/toml-test@v2.2.0
+      - name: Run toml-test
+        run: PATH="$(go env GOPATH)/bin:$PATH" author/toml-test.sh
