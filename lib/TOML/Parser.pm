@@ -153,10 +153,9 @@ sub _parse_value_token {
         return $is_raw ? $val : unescape_str($val);
     }
     elsif ($type eq TOKEN_MULTI_LINE_STRING_BEGIN) {
-        my ($is_raw) = @args;
-        my $value = $self->_parse_value_token(shift @TOKENS);
-        $value =~ s/\A(?:\r\n|[\r\n])//msg;
-        $value =~ s/\\\s+//msg;
+        my (undef, $value, $is_raw) = @{ shift @TOKENS };
+        $value =~ s/\A\r?\n//;
+        $value = unescape_str($value) unless $is_raw;
         if (my $token = shift @TOKENS) {
             my ($type) = @$token;
             return $value if $type eq TOKEN_MULTI_LINE_STRING_END;

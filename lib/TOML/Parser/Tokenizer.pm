@@ -3,6 +3,8 @@ use 5.010000;
 use strict;
 use warnings;
 
+use TOML::Parser::Util qw/unescape_str/;
+
 use Exporter 5.57 'import';
 
 use constant DEBUG => $ENV{TOML_PARSER_TOKENIZER_DEBUG} ? 1 : 0;
@@ -44,23 +46,22 @@ sub grammar_regexp {
         comment        => qr{#(.*)},
         table          => {
             start => qr{\[},
-            key   => qr{(?:"(.*?)(?<!(?<!\\)\\)"|\'(.*?)(?<!(?<!\\)\\)\'|([^.\s\\\]]+))},
+            key   => qr{(?:"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)'|([^.\s\\\]]+))},
             sep   => qr{\.},
             end   => qr{\]},
         },
         array_of_table => {
             start => qr{\[\[},
-            key   => qr{(?:"(.*?)(?<!(?<!\\)\\)"|\'(.*?)(?<!(?<!\\)\\)\'|([^.\s\\\]]+))},
+            key   => qr{(?:"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)'|([^.\s\\\]]+))},
             sep   => qr{\.},
             end   => qr{\]\]},
         },
-        key            => qr{(?:"(.*?)(?<!(?<!\\)\\)"|\'(.*?)(?<!(?<!\\)\\)\'|([^\s=]+))\s*=},
+        key            => qr{(?:"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)'|([^\s=]+))\s*=},
         value          => {
             datetime => qr{([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[-+][0-9]{2}:[0-9]{2}))},
             float    => qr{([-+]?(?:[0-9_]+(?:\.[0-9_]+)?[eE][-+]?[0-9_]+|[0-9_]*\.[0-9_]+))},
             integer  => qr{([-+]?[0-9_]+)},
             boolean  => qr{(true|false)},
-            string   => qr{(?:"(.*?)(?<!(?<!\\)\\)"|\'(.*?)(?<!(?<!\\)\\)\')},
             mlstring => qr{("""|''')},
             inline   => {
                 start => qr{\{},
@@ -72,6 +73,28 @@ sub grammar_regexp {
                 sep   => qr{\s*,\s*},
                 end   => qr{\]},
             },
+            string => qr{
+              (?:
+                "
+                (
+                  (?:
+                      (?:
+                        \\
+                        (?:
+                            [\\/"btnfre]
+                          | (?: x [0-9A-Fa-f]{2} )
+                          | (?: u [0-9A-Fa-f]{4} )
+                          | (?: U [0-9A-Fa-f]{8} )
+                        )
+                      )
+                    | [^"\\\n]
+                  )*
+                )
+                "
+              )
+              |
+              (?: ' ([^'\n]*) ')
+            }x,
         },
     };
 }
@@ -120,7 +143,7 @@ sub _tokenize_key_and_value {
 
     my @tokens;
     if (/\G$grammar_regexp->{key}/mgc) {
-        my $key = $1 || $2 || $3;
+        my $key = $1 ? unescape_str($1) : $2 || $3;
         warn "[TOKEN] KEY: $key" if DEBUG;
         $class->_skip_whitespace();
         push @tokens => [TOKEN_KEY, $key];
@@ -214,7 +237,7 @@ sub _tokenize_table {
         for my $rx (@expected) {
             if (/\G$rx/smgc) {
                 if ($rx eq $grammar_regexp->{key}) {
-                    my $key = $1 || $2 || $3;
+                    my $key = $1 ? unescape_str($1) : $2 || $3;
                     warn "[TOKEN] table key: $key" if DEBUG;
                     push @keys => $key;
                     @expected = ($grammar_regexp->{sep}, $grammar_regexp->{end});
@@ -256,7 +279,7 @@ sub _tokenize_array_of_table {
         for my $rx (@expected) {
             if (/\G$rx/smgc) {
                 if ($rx eq $grammar_regexp->{key}) {
-                    my $key = $1 || $2 || $3;
+                    my $key = $1 ? unescape_str($1) : $2 || $3;
                     warn "[TOKEN] table key: $key" if DEBUG;
                     push @keys => $key;
                     @expected = ($grammar_regexp->{sep}, $grammar_regexp->{end});
@@ -285,7 +308,10 @@ sub _tokenize_array_of_table {
 sub _extract_multi_line_string {
     my ($class, $delimiter) = @_;
     my $is_raw = $delimiter eq q{'''};
-    if (/\G(.+?)\Q$delimiter/smgc) {
+    # Up to two quotes right before the closing delimiter belong to the
+    # string, and an escaped quote cannot close a basic string.
+    my $regexp = $is_raw ? qr{\G(.*?)'''(?!')}s : qr{\G((?:[^"\\]|\\.|")*?)"""(?!")}s;
+    if (/$regexp/gc) {
         warn "[TOKEN] MULTI LINE STRING: $1" if DEBUG;
         $class->_skip_whitespace();
         return [TOKEN_STRING, $1, $is_raw];
