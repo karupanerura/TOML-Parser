@@ -31,7 +31,7 @@ use TOML::Parser;
         return _tagged(integer => $value)               if $type eq TOKEN_INTEGER;
         return _tagged(float   => _float($raw))         if $type eq TOKEN_FLOAT;
         return _tagged(bool    => $raw)                 if $type eq TOKEN_BOOLEAN;
-        return _tagged(_datetime_type($raw) => $raw)    if $type eq TOKEN_DATETIME;
+        return _tagged(_datetime_type($raw) => _datetime($raw)) if $type eq TOKEN_DATETIME;
         return _tagged(string  => $value)               if $type eq TOKEN_STRING;
         return $value;
     }
@@ -43,6 +43,13 @@ use TOML::Parser;
 
     sub _float {
         (my $value = shift) =~ tr/_//d;
+        return $value;
+    }
+
+    # toml-test wants RFC 3339 values, so add the seconds that TOML 1.1
+    # allows to omit.
+    sub _datetime {
+        (my $value = shift) =~ s/(\A|[Tt ])([0-9]{2}:[0-9]{2})(?!:)/$1$2:00/;
         return $value;
     }
 
