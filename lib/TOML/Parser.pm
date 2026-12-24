@@ -64,9 +64,8 @@ sub _parse_token {
     elsif ($type eq TOKEN_ARRAY_OF_TABLE) {
         $self->_parse_array_of_table($val);
     }
-    elsif (my ($key, $value) = $self->_parse_key_and_value($token)) {
-        die "Duplicate key. key:$key" if exists $CONTEXT->{$key};
-        $CONTEXT->{$key} = $value;
+    elsif (my ($keys, $value) = $self->_parse_key_and_value($token)) {
+        _set_value($CONTEXT, $keys, $value);
     }
     elsif ($type eq TOKEN_COMMENT) {
         # pass through
@@ -83,12 +82,27 @@ sub _parse_key_and_value {
     if ($type eq TOKEN_KEY) {
         my $token = shift @TOKENS;
 
-        my $key = $val;
+        my $keys = $val;
         my $value = $self->_parse_value_token($token);
-        return ($key, $value);
+        return ($keys, $value);
     }
 
     return;
+}
+
+# Sets a value at a dotted key, creating the tables on the way.
+sub _set_value {
+    my ($table, $keys, $value) = @_;
+
+    my @keys = @$keys;
+    my $last = pop @keys;
+    for my $k (@keys) {
+        $table = exists $table->{$k} ? $table->{$k} : ($table->{$k} = {});
+        die "invalid structure. @{[ join '.', @$keys ]} cannot be `Table`" unless ref $table eq 'HASH';
+    }
+
+    die "Duplicate key. key:@{[ join '.', @$keys ]}" if exists $table->{$last};
+    $table->{$last} = $value;
 }
 
 sub _parse_table {
@@ -168,9 +182,8 @@ sub _parse_value_token {
         while (my $token = shift @TOKENS) {
             last if $token->[0] eq TOKEN_INLINE_TABLE_END;
             next if $token->[0] eq TOKEN_COMMENT;
-            my ($key, $value) = $self->_parse_key_and_value($token);
-            die "Duplicate key. key:$key" if exists $data{$key};
-            $data{$key} = $value;
+            my ($keys, $value) = $self->_parse_key_and_value($token);
+            _set_value(\%data, $keys, $value);
         }
         return \%data;
     }
@@ -302,6 +315,28 @@ If make this option true value, You can parse a toml with strict rule.
 Transforms a string containing toml to a perl data structure or vice versa.
 
 =back
+
+=head1 DOTTED KEYS
+
+A bare key with a dot is a dotted key, as in TOML 0.5.0 and later:
+C<physical.color = "orange"> gives C<< { physical => { color => "orange" } } >>.
+Earlier versions of TOML::Parser read C<Foo.Bar = 1> as the single key
+C<"Foo.Bar">.
+
+If you depend on that old reading, you can restore it by replacing the
+internal function that splits keys. B<This is a deprecated workaround>: it
+depends on an internal name and may break without notice.
+
+    use TOML::Parser;
+
+    my $split_key = \&TOML::Parser::Tokenizer::_split_key;
+    no warnings 'redefine';
+    local *TOML::Parser::Tokenizer::_split_key = sub {
+        my ($class, $key) = @_;
+        # keep bare keys as one key, and split quoted keys as usual
+        return $key =~ /\A[^"']+\z/ ? ($key) : $split_key->(@_);
+    };
+    my $data = TOML::Parser->new->parse('Foo.Bar = 1'); # { "Foo.Bar" => 1 }
 
 =head1 SEE ALSO
 

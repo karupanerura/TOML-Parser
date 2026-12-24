@@ -3,6 +3,8 @@ use 5.010000;
 use strict;
 use warnings;
 
+use TOML::Parser::Util qw/unescape_str/;
+
 use Exporter 5.57 'import';
 
 use constant DEBUG => $ENV{TOML_PARSER_TOKENIZER_DEBUG} ? 1 : 0;
@@ -54,7 +56,11 @@ sub grammar_regexp {
             sep   => qr{\.},
             end   => qr{\]\]},
         },
-        key            => qr{(?:"(.*?)(?<!(?<!\\)\\)"|\'(.*?)(?<!(?<!\\)\\)\'|([^\s=]+))\s*=},
+        key            => qr{(
+                              (?:"(?:[^"\\\n]|\\.)*"|'[^'\n]*'|[^\s=."']+)
+                (?:\s*\.\s*(?:"(?:[^"\\\n]|\\.)*"|'[^'\n]*'|[^\s=."']+))*
+            )\s*=}x,
+
         value          => {
             datetime => qr{([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[-+][0-9]{2}:[0-9]{2}))},
             float    => qr{([-+]?(?:[0-9_]+(?:\.[0-9_]+)?[eE][-+]?[0-9_]+|[0-9_]*\.[0-9_]+))},
@@ -120,15 +126,29 @@ sub _tokenize_key_and_value {
 
     my @tokens;
     if (/\G$grammar_regexp->{key}/mgc) {
-        my $key = $1 || $2 || $3;
-        warn "[TOKEN] KEY: $key" if DEBUG;
+        my @keys = $class->_split_key($1);
+        warn "[TOKEN] KEY: @{[ join '.', @keys ]}" if DEBUG;
         $class->_skip_whitespace();
-        push @tokens => [TOKEN_KEY, $key];
+        push @tokens => [TOKEN_KEY, \@keys];
         push @tokens => $class->_tokenize_value();
         return @tokens;
     }
 
     return;
+}
+
+# Splits a key such as `fruit . "name"` into its parts. Kept in one function
+# so that the old reading of bare keys with dots can be restored; see
+# "DOTTED KEYS" in TOML::Parser.
+sub _split_key {
+    my ($class, $key) = @_;
+
+    my @keys;
+    while ($key =~ /\G\s*(?:"((?:[^"\\\n]|\\.)*)"|'([^'\n]*)'|([^\s."']+))\s*(?:\.|\z)/gc) {
+        push @keys => defined $1 ? unescape_str($1) : defined $2 ? $2 : $3;
+    }
+    $class->_syntax_error() unless defined pos($key) && pos($key) == length $key;
+    return @keys;
 }
 
 sub _tokenize_value {
