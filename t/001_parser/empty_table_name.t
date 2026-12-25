@@ -12,8 +12,11 @@ use TOML::Parser;
 
 sub parse_ok {
     my ($parser, $src) = @_;
+    my @warnings;
+    local $SIG{__WARN__} = sub { push @warnings => @_ };
     my $data = eval { $parser->parse($src) };
     ok $data, 'parses' or diag $@;
+    is_deeply \@warnings, [], 'without warnings';
     return $data || {};
 }
 
