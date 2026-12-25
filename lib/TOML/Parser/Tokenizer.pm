@@ -214,7 +214,7 @@ sub _tokenize_table {
         for my $rx (@expected) {
             if (/\G$rx/smgc) {
                 if ($rx eq $grammar_regexp->{key}) {
-                    my $key = $1 || $2 || $3;
+                    my $key = defined $1 ? $1 : defined $2 ? $2 : $3;
                     warn "[TOKEN] table key: $key" if DEBUG;
                     push @keys => $key;
                     @expected = ($grammar_regexp->{sep}, $grammar_regexp->{end});
@@ -256,7 +256,7 @@ sub _tokenize_array_of_table {
         for my $rx (@expected) {
             if (/\G$rx/smgc) {
                 if ($rx eq $grammar_regexp->{key}) {
-                    my $key = $1 || $2 || $3;
+                    my $key = defined $1 ? $1 : defined $2 ? $2 : $3;
                     warn "[TOKEN] table key: $key" if DEBUG;
                     push @keys => $key;
                     @expected = ($grammar_regexp->{sep}, $grammar_regexp->{end});
