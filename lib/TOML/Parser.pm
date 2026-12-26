@@ -225,10 +225,11 @@ TOML::Parser - simple toml parser
 
 TOML::Parser is a simple toml parser.
 
-This data structure complies with the tests
-provided at L<https://github.com/toml-lang/toml/tree/v0.4.0/tests>.
+The v1.1.0 specification is supported. All the valid documents of the
+TOML 1.1 tests in toml-test L<https://github.com/toml-lang/toml-test>
+decode as expected; F<author/toml-test.sh> runs them.
 
-The v0.4.0 specification is supported.
+Invalid documents are not always rejected, even with C<strict_mode>.
 
 =head1 METHODS
 

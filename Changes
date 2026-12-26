@@ -2,6 +2,24 @@ Revision history for Perl extension TOML-Parser
 
 {{$NEXT}}
 
+   - [INCOMPATIBLE] A bare key with a dot is a dotted key, as in TOML 0.5.0 and later:
+     `Foo.Bar = 1` now gives { Foo => { Bar => 1 } } instead of { "Foo.Bar" => 1 }.
+     See "DOTTED KEYS" in the POD for a deprecated workaround that keeps the old reading. (#24)
+   - [INCOMPATIBLE] Escapes are decoded in one pass, so a decoded escape is no longer decoded again:
+     "\\u0075" now gives a backslash followed by "u0075" instead of "u",
+     and a "\\" at the end of a line in a multi-line string is kept. (#22)
+   - [INCOMPATIBLE] Escapes in quoted keys are decoded: "\n" = 1 now has a newline as its key. (#22)
+   - [NEW] Support TOML v1.1.0:
+     - hexadecimal, octal and binary integers, inf and nan (#21)
+     - \e and \xHH escapes, literal strings ending with a backslash, quotes right before
+       the closing delimiter of a multi-line string, and empty multi-line strings (#22)
+     - local date-times, local dates and local times, a space between date and time,
+       and times without seconds, with the new options inflate_local_datetime,
+       inflate_local_date and inflate_local_time (#23)
+     - empty, numeric and date-like keys, and the table names "" and "0" (#24, #25)
+   - [FIXED] An escaped backslash right before an escaped quote was a syntax error (#17, thanks for sysread)
+   - [INTERNAL] Run the TOML 1.1 tests of toml-test in CI (#20)
+
 0.91 2017-11-08T13:23:39Z
 
    - Same as 0.90_01
