@@ -16,10 +16,11 @@ my $data   = $parser->parse($toml);
 
 TOML::Parser is a simple toml parser.
 
-This data structure complies with the tests
-provided at [https://github.com/toml-lang/toml/tree/v0.4.0/tests](https://github.com/toml-lang/toml/tree/v0.4.0/tests).
+The v1.1.0 specification is supported. All the valid documents of the
+TOML 1.1 tests in toml-test [https://github.com/toml-lang/toml-test](https://github.com/toml-lang/toml-test)
+decode as expected; `author/toml-test.sh` runs them.
 
-The v0.4.0 specification is supported.
+Invalid documents are not always rejected, even with `strict_mode`.
 
 # METHODS
 
