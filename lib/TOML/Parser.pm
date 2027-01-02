@@ -15,9 +15,12 @@ sub new {
     my $class = shift;
     my $args  = (@_ == 1 and ref $_[0] eq 'HASH') ? +shift : +{ @_ };
     return bless +{
-        inflate_datetime => sub { $_[0] },
-        inflate_boolean  => sub { $_[0] eq 'true' ? Types::Serialiser::true : Types::Serialiser::false },
-        strict_mode      => 0,
+        inflate_datetime       => sub { $_[0] },
+        inflate_local_datetime => sub { $_[0] },
+        inflate_local_date     => sub { $_[0] },
+        inflate_local_time     => sub { $_[0] },
+        inflate_boolean        => sub { $_[0] eq 'true' ? Types::Serialiser::true : Types::Serialiser::false },
+        strict_mode            => 0,
         %$args,
     } => $class;
 }
@@ -146,7 +149,13 @@ sub _parse_value_token {
         return $self->inflate_boolean($val);
     }
     elsif ($type eq TOKEN_DATETIME) {
-        return $self->inflate_datetime($val);
+        my $has_date   = $val =~ /\A[0-9]{4}-/;
+        my $has_time   = $val =~ /[0-9]{2}:[0-9]{2}/;
+        my $has_offset = $val =~ /(?:[Zz]|[-+][0-9]{2}:[0-9]{2})\z/;
+        return $self->inflate_datetime($val)       if $has_date && $has_time && $has_offset;
+        return $self->inflate_local_datetime($val) if $has_date && $has_time;
+        return $self->inflate_local_date($val)     if $has_date;
+        return $self->inflate_local_time($val);
     }
     elsif ($type eq TOKEN_STRING) {
         my ($is_raw) = @args;
@@ -196,6 +205,21 @@ sub _parse_value_token {
 sub inflate_datetime {
     my $self = shift;
     return $self->{inflate_datetime}->(@_);
+}
+
+sub inflate_local_datetime {
+    my $self = shift;
+    return $self->{inflate_local_datetime}->(@_);
+}
+
+sub inflate_local_date {
+    my $self = shift;
+    return $self->{inflate_local_date}->(@_);
+}
+
+sub inflate_local_time {
+    my $self = shift;
+    return $self->{inflate_local_time}->(@_);
 }
 
 sub inflate_boolean {
@@ -261,6 +285,27 @@ The subroutine of default is C<identity>. C<e.g.) sub { $_[0] }>
         inflate_datetime => sub {
             my $dt = shift;
             return DateTime::Format::ISO8601->parse_datetime($dt);
+        },
+    );
+
+=item * C<inflate_local_datetime>
+
+=item * C<inflate_local_date>
+
+=item * C<inflate_local_time>
+
+Like C<inflate_datetime>, for a local date-time (C<1979-05-27T07:32:00>),
+a local date (C<1979-05-27>) and a local time (C<07:32:00>).
+The subroutine of default is C<identity>, so they are returned as written.
+
+    use TOML::Parser;
+    use Time::Piece;
+
+    # create new parser
+    my $parser = TOML::Parser->new(
+        inflate_local_date => sub {
+            my $date = shift;
+            return Time::Piece->strptime($date, '%Y-%m-%d');
         },
     );
 
