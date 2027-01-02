@@ -140,6 +140,15 @@ sub _parse_value_token {
     }
     elsif ($type eq TOKEN_INTEGER || $type eq TOKEN_FLOAT) {
         $val =~ tr/_//d;
+        if ($val =~ /\A0([xob])(.+)\z/) {
+            no warnings 'portable'; # 64-bit values
+            return $1 eq 'x' ? hex($2) : $1 eq 'o' ? oct($2) : oct("0b$2");
+        }
+        if ($val =~ /\A([-+]?)(inf|nan)\z/) {
+            my $inf   = 9**9**9;
+            my $value = $2 eq 'inf' ? $inf : $inf - $inf;
+            return $1 eq '-' ? -$value : $value;
+        }
         return 0+$val;
     }
     elsif ($type eq TOKEN_BOOLEAN) {

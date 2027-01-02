@@ -57,6 +57,8 @@ sub grammar_regexp {
         key            => qr{(?:"(.*?)(?<!(?<!\\)\\)"|\'(.*?)(?<!(?<!\\)\\)\'|([^\s=]+))\s*=},
         value          => {
             datetime => qr{([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[-+][0-9]{2}:[0-9]{2}))},
+            integer_prefixed => qr{(0x[0-9A-Fa-f_]+|0o[0-7_]+|0b[01_]+)},
+            float_special    => qr{([-+]?(?:inf|nan))},
             float    => qr{([-+]?(?:[0-9_]+(?:\.[0-9_]+)?[eE][-+]?[0-9_]+|[0-9_]*\.[0-9_]+))},
             integer  => qr{([-+]?[0-9_]+)},
             boolean  => qr{(true|false)},
@@ -145,6 +147,16 @@ sub _tokenize_value {
         warn "[TOKEN] DATETIME: $1" if DEBUG;
         $class->_skip_whitespace();
         return [TOKEN_DATETIME, $1];
+    }
+    elsif (/\G$grammar_regexp->{value}->{integer_prefixed}/mgc) {
+        warn "[TOKEN] INTEGER: $1" if DEBUG;
+        $class->_skip_whitespace();
+        return [TOKEN_INTEGER, $1];
+    }
+    elsif (/\G$grammar_regexp->{value}->{float_special}/mgc) {
+        warn "[TOKEN] FLOAT: $1" if DEBUG;
+        $class->_skip_whitespace();
+        return [TOKEN_FLOAT, $1];
     }
     elsif (/\G$grammar_regexp->{value}->{float}/mgc) {
         warn "[TOKEN] FLOAT: $1" if DEBUG;
