@@ -6,23 +6,38 @@ use warnings;
 use Exporter 5.57 'import';
 our @EXPORT_OK = qw/unescape_str/;
 
+my %ESCAPE = (
+    b    => "\x08", # backspace       (U+0008)
+    t    => "\x09", # tab             (U+0009)
+    n    => "\x0A", # linefeed        (U+000A)
+    f    => "\x0C", # form feed       (U+000C)
+    r    => "\x0D", # carriage return (U+000D)
+    e    => "\x1B", # escape          (U+001B)
+    '"'  => "\x22", # quote           (U+0022)
+    '/'  => "\x2F", # slash           (U+002F)
+    '\\' => "\x5C", # backslash       (U+005C)
+);
+
+# Decode all escapes in one pass, so that the result of one escape is never
+# decoded again (e.g. "\\u0075" is a backslash followed by "u0075").
 sub unescape_str {
     my $str = shift;
 
-    $str =~ s!\\b !\x08!xmgo;      # backspace       (U+0008)
-    $str =~ s!\\t !\x09!xmgo;      # tab             (U+0009)
-    $str =~ s!\\n !\x0A!xmgo;      # linefeed        (U+000A)
-    $str =~ s!\\f !\x0C!xmgo;      # form feed       (U+000C)
-    $str =~ s!\\r !\x0D!xmgo;      # carriage return (U+000D)
-    $str =~ s!\\" !\x22!xmgo;      # quote           (U+0022)
-    $str =~ s!\\/ !\x2F!xmgo;      # slash           (U+002F)
-    $str =~ s!\\\\!\x5C!xmgo;      # backslash       (U+005C)
-    $str =~ s{\\u([0-9A-Fa-f]{4})}{# unicode         (U+XXXX)
-        chr hex $1
-    }xmgeo;
-    $str =~ s{\\U([0-9A-Fa-f]{8})}{# unicode         (U+XXXXXXXX)
-        chr hex $1
-    }xmgeo;
+    $str =~ s{
+        \\ (?:
+            ([btnfre"/\\])                # simple escapes
+          | x ([0-9A-Fa-f]{2})            # \xHH
+          | u ([0-9A-Fa-f]{4})            # \uXXXX
+          | U ([0-9A-Fa-f]{8})            # \UXXXXXXXX
+          | [ \t]* \r?\n [ \t\r\n]*       # line ending backslash (multi-line strings)
+        )
+    }{
+          defined $1 ? $ESCAPE{$1}
+        : defined $2 ? chr hex $2
+        : defined $3 ? chr hex $3
+        : defined $4 ? chr hex $4
+        : ''
+    }xmge;
 
     return $str;
 }
